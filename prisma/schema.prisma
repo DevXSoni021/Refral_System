@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(uuid())
+  name          String
+  email         String    @unique
+  password      String
+  phone         String?
+  role          String    @default("user") // user, admin
+  walletBalance Float     @default(0)
+  isPremium     Boolean   @default(false)
+  premiumExpiry DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  referralCodes    ReferralCode[]
+  referralsGiven   Referral[]       @relation("ReferrerRelation")
+  referralsUsed    Referral[]       @relation("ReferredRelation")
+  purchases        Purchase[]
+  withdrawals      Withdrawal[]
+  courseAccess     CourseAccess[]
+}
+
+model Course {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  thumbnail   String?
+  videoUrl    String?
+  pdfUrl      String?
+  category    String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  courseAccess CourseAccess[]
+}
+
+model ReferralCode {
+  id        String    @id @default(uuid())
+  code      String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  isUsed    Boolean   @default(false)
+  usedBy    String?
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  referrals Referral[]
+}
+
+model Referral {
+  id             String       @id @default(uuid())
+  referrerId     String
+  referrer       User         @relation("ReferrerRelation", fields: [referrerId], references: [id])
+  referredId     String
+  referred       User         @relation("ReferredRelation", fields: [referredId], references: [id])
+  referralCodeId String
+  referralCode   ReferralCode @relation(fields: [referralCodeId], references: [id])
+  amount         Float        @default(20)
+  status         String       @default("pending") // pending, credited
+  createdAt      DateTime     @default(now())
+}
+
+model Purchase {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+  amount        Float
+  planType      String   // monthly, yearly
+  paymentId     String?
+  orderId       String?
+  status        String   @default("pending") // pending, completed, failed
+  createdAt     DateTime @default(now())
+}
+
+model CourseAccess {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([userId, courseId])
+}
+
+model Withdrawal {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  amount    Float
+  status    String   @default("pending") // pending, approved, rejected
+  upiId     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
